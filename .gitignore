@@ -1,0 +1,19 @@
+# Artefatos de build
+apk/
+android/build/
+android/assets/
+
+# Segredos de assinatura (NÃO versionar)
+*.keystore
+*.jks
+keystore.properties
+.keystore-pass
+
+# Python
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+*.iml
+.DS_Store

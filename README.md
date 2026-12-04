@@ -85,11 +85,16 @@ já instalado. No CI a chave vem do secret
 
 ## Publicar no repositório F-Droid
 
-O metadata do app fica em [`../fdroid/br.com.galinhaassada.yml`](../fdroid/br.com.galinhaassada.yml).
-O workflow **Publicar repo F-Droid** compila este APK e publica junto com o
-SeguroTurbo e os apps parceiros (Pulsa e Bússola) no mesmo repositório F-Droid.
+Este projeto saiu do repositório do SeguroTurbo e agora é um repositório
+independente (histórico preservado, com `git subtree split`).
 
-Veja [`../docs/F-DROID.md`](../docs/F-DROID.md).
+O metadata do app fica no repositório do SeguroTurbo:
+[`fdroid/br.com.galinhaassada.yml`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/fdroid/br.com.galinhaassada.yml).
+O workflow **Publicar repo F-Droid** de lá compila este APK e publica junto
+com o SeguroTurbo e os apps parceiros (Pulsa e Bússola) no mesmo repositório
+F-Droid.
+
+Guia: [`docs/F-DROID.md`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/docs/F-DROID.md).
 
 ## Licença
 
