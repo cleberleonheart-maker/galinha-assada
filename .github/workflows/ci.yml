@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Configurar Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
 
@@ -69,7 +69,7 @@ jobs:
             || { echo "ERRO: assets/index.html nao entrou no APK" >&2; exit 1; }
 
       - name: Salvar o APK como artefato
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: galinha-assada-apk
           path: apk/galinha-assada.apk
