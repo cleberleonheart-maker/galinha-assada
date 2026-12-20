@@ -107,13 +107,18 @@ para este repo e fica em sincronia com `android/version.properties` — o mesmo
 
 O repositório F-Droid publicado (`cleberleonheart-maker/seguraturbo-fdroid`, no
 GitHub Pages) é **compartilhado** com o SeguroTurbo e os apps parceiros (Pulsa
-e Bússola): o índice é assinado e gerado com os quatro apps juntos. Enquanto o
-workflow **Publicar repo F-Droid** do SeguroTurbo não for ajustado para buscar
-o APK deste repo (fonte, versão e secret), a publicação do Galinha continua
-coordenada com o SeguroTurbo — veja o guia
+e Bússola): o índice é assinado e gerado com os quatro apps juntos, então a
+publicação continua coordenada pelo workflow **Publicar repo F-Droid** do
+SeguroTurbo — ele clona o `main` deste repo, compila o APK aqui (com a chave
+oficial) e republica tudo. Este repo é a fonte da versão
+(`android/version.properties`) e do metadata (`fdroid/`). Guia:
 [`docs/F-DROID.md`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/docs/F-DROID.md).
 
-Segredos usados na publicação (no repo que publica):
+Para publicar: suba o `versionCode` em `android/version.properties` **e** o
+`CurrentVersion`/`CurrentVersionCode` em `fdroid/br.com.galinhaassada.yml`
+(precisam bater), dê push no `main` e dispare o workflow no SeguroTurbo.
+
+Os segredos da publicação ficam no repo do SeguroTurbo (quem publica):
 `FDROID_GALINHA_KEYSTORE_BASE64`/`FDROID_GALINHA_KEYSTORE_PASS` (chave do APK),
 `FDROID_REPO_KEYSTORE_BASE64`/`FDROID_REPO_KEYSTORE_PASS` (chave do índice) e
 `FDROID_PAGES_TOKEN` (push no Pages).
