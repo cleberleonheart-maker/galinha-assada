@@ -17,6 +17,8 @@ bolinhas na tela), com vidas, pontos e itens compartilhados.
 | `sw.js` | service worker (cache offline do PWA) |
 | `icons/` | ícones do PWA e do launcher |
 | `android/` | empacotamento Android (sem Gradle) |
+| `fdroid/` | metadata do app para o repositório F-Droid |
+| `.github/workflows/` | CI (testes + build do APK) |
 
 ## Rodar no navegador
 
@@ -85,18 +87,36 @@ já instalado. No CI a chave vem do secret
 `FDROID_GALINHA_KEYSTORE_BASE64` e a senha do secret
 `FDROID_GALINHA_KEYSTORE_PASS` (variável de ambiente `KS_PASS`).
 
+## CI
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em push/PR:
+
+- **testes**: `node test/harness.js` e `node test/bugs.js` (sem navegador/rede);
+- **apk**: compila `apk/galinha-assada.apk` com `android/build.sh` e salva como
+  artefato (só validação — a assinatura oficial sai no passo de publicação).
+
 ## Publicar no repositório F-Droid
 
 Este projeto saiu do repositório do SeguroTurbo e agora é um repositório
 independente (histórico preservado, com `git subtree split`).
 
-O metadata do app fica no repositório do SeguroTurbo:
-[`fdroid/br.com.galinhaassada.yml`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/fdroid/br.com.galinhaassada.yml).
-O workflow **Publicar repo F-Droid** de lá compila este APK e publica junto
-com o SeguroTurbo e os apps parceiros (Pulsa e Bússola) no mesmo repositório
-F-Droid.
+O metadata do app passou a viver aqui:
+[`fdroid/br.com.galinhaassada.yml`](fdroid/br.com.galinhaassada.yml) (aponta
+para este repo e fica em sincronia com `android/version.properties` — o mesmo
+`versionCode`/`versionName` dos dois, senão a publicação para).
 
-Guia: [`docs/F-DROID.md`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/docs/F-DROID.md).
+O repositório F-Droid publicado (`cleberleonheart-maker/seguraturbo-fdroid`, no
+GitHub Pages) é **compartilhado** com o SeguroTurbo e os apps parceiros (Pulsa
+e Bússola): o índice é assinado e gerado com os quatro apps juntos. Enquanto o
+workflow **Publicar repo F-Droid** do SeguroTurbo não for ajustado para buscar
+o APK deste repo (fonte, versão e secret), a publicação do Galinha continua
+coordenada com o SeguroTurbo — veja o guia
+[`docs/F-DROID.md`](https://github.com/cleberleonheart-maker/Seguroturbo/blob/main/docs/F-DROID.md).
+
+Segredos usados na publicação (no repo que publica):
+`FDROID_GALINHA_KEYSTORE_BASE64`/`FDROID_GALINHA_KEYSTORE_PASS` (chave do APK),
+`FDROID_REPO_KEYSTORE_BASE64`/`FDROID_REPO_KEYSTORE_PASS` (chave do índice) e
+`FDROID_PAGES_TOKEN` (push no Pages).
 
 ## Licença
 

@@ -569,15 +569,16 @@ const FDOID_BASE = "https://cleberleonheart-maker.github.io/seguraturbo-fdroid/"
 // versao do CONTEUDO do jogo: muda quando eu publico uma versao nova.
 // o app Android usa esse marcador para saber se o jogo precisa ser atualizado.
 const GAME_BUILD = "2026-12-20.1";
-const GAME_COMMIT_API = "https://api.github.com/repos/cleberleonheart-maker/Seguroturbo/commits?path=galinha-assada/index.html&per_page=1";
+// o jogo vive no repo proprio (galinha-assada); antes morava dentro do SeguroTurbo
+const GAME_COMMIT_API = "https://api.github.com/repos/cleberleonheart-maker/galinha-assada/commits?path=index.html&per_page=1";
 const SHA_KEY = "galinhaAssadaSha";
 const GAME_CONTENT_URLS = [
   // API do GitHub: cache curtinho (1 min), e a que ve a novelty mais rapido
-  "https://api.github.com/repos/cleberleonheart-maker/Seguroturbo/contents/galinha-assada/index.html?ref=main",
-  // Pages do repo F-Droid (o mesmo arquivo, outra CDN)
+  "https://api.github.com/repos/cleberleonheart-maker/galinha-assada/contents/index.html?ref=main",
+  // Pages do repo F-Droid (o mesmo arquivo, outra CDN; o CI do jogo republica)
   "https://cleberleonheart-maker.github.io/seguraturbo-fdroid/galinha/index.html",
   // raw do GitHub
-  "https://raw.githubusercontent.com/cleberleonheart-maker/Seguroturbo/main/galinha-assada/index.html"
+  "https://raw.githubusercontent.com/cleberleonheart-maker/galinha-assada/main/index.html"
 ];
 let updateState = "", updateBusy = false, updateFromCfg = false;
 function updateLabel(){ return updateState || "verificar"; }

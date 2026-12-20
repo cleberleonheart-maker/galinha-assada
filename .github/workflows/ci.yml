@@ -1,0 +1,76 @@
+name: CI
+
+# CI do Galinha Assada: roda os testes do jogo (Node, sem navegador) e compila
+# o APK. O APK sai como artefato apenas para validação; a publicação no
+# repositório F-Droid é um passo à parte (ver publicar-fdroid.yml / README).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  testes:
+    name: Testes do jogo
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: harness (comportamento)
+        run: node test/harness.js
+
+      - name: bugs (stress/invariantes)
+        run: node test/bugs.js
+
+  apk:
+    name: Compilar o APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # o runner do Ubuntu já traz o Android SDK (build-tools + platforms);
+      # o build.sh usa ANDROID_HOME (definido no env do job)
+      - name: Compilar (aapt2 + javac + d8 + apksigner)
+        run: |
+          set -euo pipefail
+          chmod +x android/build.sh
+          ./android/build.sh
+
+      - name: Conferir o APK
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "${ANDROID_HOME}"/build-tools/*/ | sort -V | tail -1)"
+          "$BT/aapt2" dump badging apk/galinha-assada.apk | head -3
+          unzip -l apk/galinha-assada.apk | grep -q 'assets/index.html' \
+            || { echo "ERRO: assets/index.html nao entrou no APK" >&2; exit 1; }
+
+      - name: Salvar o APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: galinha-assada-apk
+          path: apk/galinha-assada.apk
+          if-no-files-found: error
