@@ -2,7 +2,7 @@
    IMPORTANTE: ao lancar uma versao nova, incremente a versao do CACHE abaixo
    (ex.: v2 -> v3). Isso apaga o cache antigo e baixa de novo icones/manifest,
    que sao servidos em modo cache-first e por isso nao atualizariam sozinhos. */
-const CACHE = "galinha-assada-v3";
+const CACHE = "galinha-assada-v4";
 const SHELL = [
   "./",
   "./index.html",

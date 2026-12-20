@@ -28,13 +28,15 @@ computador, o Chrome funciona; no celular use o app Android.
 O jogo roda em Node com um DOM mínimo, sem navegador e sem rede:
 
 ```bash
-node test/harness.js   # 46 verificações (curva, capítulos, receitas, 2 jogadores, ciclo do jogo)
+node test/harness.js   # 70 verificações (curva, capítulos, receitas, 2 jogadores, ciclo do jogo, robustez)
 node test/bugs.js      # stress: 50 fases, invariantes e o atualizador
 ```
 
 O `harness.js` cobre o modo Zen (dificuldade nova, ciclo do menu, HUD, morte
 sem perder vida, chefe e clone continuam valendo), o coop de dois jogadores no
-mesmo aparelho e a regressão das outras dificuldades. O `bugs.js` roda 50 fases no normal e no Zen, checa
+mesmo aparelho, a regressão das outras dificuldades e a robustez (skin do gato
+por presença, escape de HTML no ranking, servidor online só http(s), datas da
+sequência, validação do conteúdo antes de gravar no app). O `bugs.js` roda 50 fases no normal e no Zen, checa
 posições/NaN/velocidade, se a vida nunca fica negativa e o fluxo de atualização
 (consulta barata, URL válida e download do jogo novo).
 

@@ -160,5 +160,59 @@ g.cfgCycle("players");
 ok("desliga o modo 2 jogadores", g.CFG.players === 1 && !g.mate, g.CFG.players);
 g.setLevel(2);
 
-console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
-process.exit(falhas ? 1 : 0);
+// 12) robustez: skin do gato (presenca diaria), escaping, servidor online, update
+ok("a skin Gato existe", !!g.skinById("cat") && g.skinById("cat").id === "cat");
+ok("a skin Gato comeca bloqueada", g.skinUnlocked(g.skinById("cat")) === false);
+eq("setSkin sem desbloqueio falha", g.setSkin("cat"), false);
+g.prog.daily7 = 1;
+ok("a skin Gato destrava com 7 dias de presença", g.skinUnlocked(g.skinById("cat")) === true);
+eq("setSkin com desbloqueio funciona", g.setSkin("cat"), true);
+eq("a skin ativa passa a ser a do gato", g.skin, "cat");
+g.prog.daily7 = 0;
+g.setSkin("classica");
+ok("skin desconhecida cai na classica", g.skinById("nao-existe").id === "classica");
+
+eq("escHtml escapa tags", g.escHtml("<b>x</b>"), "&lt;b&gt;x&lt;/b&gt;");
+eq("escHtml escapa aspas e e comercial", g.escHtml("\"&'"), "&quot;&amp;&#39;");
+eq("escHtml lida com null", g.escHtml(null), "");
+
+g.CFG.server = "javascript:alert(1)";
+ok("servidor javascript: volta pro padrao", g.onlineServer().indexOf("https://") === 0, g.onlineServer());
+g.CFG.server = "ftp://exemplo.com";
+ok("servidor ftp: volta pro padrao", g.onlineServer().indexOf("https://") === 0, g.onlineServer());
+g.CFG.server = "https://exemplo.com/galinha/";
+eq("servidor http(s) vale e tira a barra final", g.onlineServer(), "https://exemplo.com/galinha");
+g.CFG.server = null;
+
+eq("dias entre dias seguidos", g.getDiffDays("2026-12-01", "2026-12-02"), 1);
+eq("dias entre o mesmo dia", g.getDiffDays("2026-12-01", "2026-12-01"), 0);
+eq("dias entre inicio e fim do ano", g.getDiffDays("2026-01-01", "2026-12-31"), 364);
+eq("data invalida da 999", g.getDiffDays("lixo", "2026-12-01"), 999);
+
+eq("contentOk aceita o html do jogo", g.contentOk({ build: "1.2", text: '<!DOCTYPE html>\n<html>const GAME_BUILD = "1.2";' }), true);
+eq("contentOk rejeita sem marcador de build", g.contentOk({ build: "1.2", text: "<!DOCTYPE html><html>oi</html>" }), false);
+eq("contentOk rejeita build diferente", g.contentOk({ build: "9.9", text: '<!DOCTYPE html><html>const GAME_BUILD = "1.2";' }), false);
+eq("contentOk rejeita texto que nao e html", g.contentOk({ build: "1.2", text: "não sou html" }), false);
+
+ok("o app tem por onde avisar falha ao salvar", typeof global.__galinhaUpdateFail === "function");
+
+// 13) ranking online: dados sujos do servidor nao viram HTML
+(async function(){
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    json: async () => ({ scores: [
+      { score: 100, level: 2, diff: "normal", nick: "<img src=x onerror=alert(1)>" },
+      { score: "abc", level: 1, diff: "normal", nick: "ruim" },
+      "lixo"
+    ] })
+  });
+  try { await g.loadOnlineRank(); } catch (e) { ok("loadOnlineRank nao estoura", false, String(e)); }
+  const rh = getEl("rankOnline").innerHTML || "";
+  ok("ranking online escapou o nick malicioso", rh.indexOf("<img") < 0 && rh.indexOf("&lt;img") >= 0, rh.slice(0, 140));
+  ok("ranking online ignorou score invalido", rh.indexOf("abc") < 0);
+  global.fetch = realFetch;
+
+  console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
+  process.exit(falhas ? 1 : 0);
+})();

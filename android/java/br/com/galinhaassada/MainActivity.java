@@ -172,7 +172,14 @@ public class MainActivity extends Activity {
             }
         };
         try {
-            registerReceiver(dlReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Android 13+ exige a flag em receivers dinamicos; o broadcast e
+                // do sistema (DownloadManager), nao de outro app
+                registerReceiver(dlReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                        Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(dlReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+            }
         } catch (Throwable t) { }
 
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -380,6 +387,15 @@ public class MainActivity extends Activity {
     private void openDownloadedApk(long id){
         try {
             DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            // so abre o instalador se o download terminou com sucesso
+            android.database.Cursor c = dm.query(new DownloadManager.Query().setFilterById(id));
+            try {
+                if (c == null || !c.moveToFirst()) return;
+                int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                if (st != DownloadManager.STATUS_SUCCESSFUL) return;
+            } finally {
+                if (c != null) c.close();
+            }
             Uri uri = dm.getUriForDownloadedFile(id);
             if (uri == null) return;
             lastDownloadId = -1;

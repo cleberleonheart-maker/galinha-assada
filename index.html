@@ -415,7 +415,7 @@ const PROG_KEY = "galinhaAssadaProg";
 const ACH_KEY = "galinhaAssadaAch";
 const RUN_KEY = "galinhaAssadaRun";
 const PROG_KIND_DEFAULT = { games:0, clears:0, ghosts:0, fish:0, fruits:0, maxCombo:1, maxLevel:1,
-  bossKills:0, shields:0, magnets:0, slows:0, bestFrightCombo:0, noDeathClear:0, coins:0, chilis:0, masters:0, bonusClears:0, clones:0, recipes:0, dogs:0 };
+  bossKills:0, shields:0, magnets:0, slows:0, bestFrightCombo:0, noDeathClear:0, coins:0, chilis:0, masters:0, bonusClears:0, clones:0, recipes:0, dogs:0, daily7:0 };
 const PROG_DEFAULT = PROG_KIND_DEFAULT;
 let PROG = Object.assign({}, PROG_DEFAULT, readJSON(PROG_KEY, {}));
 let ACH_UNLOCKED = readJSON(ACH_KEY, {}) || {};
@@ -429,8 +429,11 @@ function saveRun(){
 }
 function loadRun(){
   const r = readJSON(RUN_KEY, null);
-  if (!r || !r.level || !r.lives || r.lives <= 0 || r.score === undefined) return null;
-  return r;
+  if (!r || typeof r !== "object") return null;
+  // partida salva corrompida (ou de versao antiga) nao pode quebrar o "continuar"
+  const lv = Number(r.level), li = Number(r.lives), sc = Number(r.score);
+  if (!isFinite(lv) || lv < 1 || !isFinite(li) || li <= 0 || !isFinite(sc) || sc < 0) return null;
+  return { score: Math.round(sc), lives: Math.round(li), level: Math.round(lv), diff: r.diff, at: r.at };
 }
 function clearRun(){ store.del(RUN_KEY); }
 
@@ -543,7 +546,12 @@ function addScoreEntry(){
   lastScoreAt = d.getTime();
 }
 const ONLINE_SERVER_DEFAULT = "https://iptv-srv.tail045fd4.ts.net/galinha";
-function onlineServer(){ return String(CFG.server || ONLINE_SERVER_DEFAULT).replace(/\/+$/, ""); }
+function onlineServer(){
+  // o servidor pode ser trocado no CONFIG: so aceita http(s), o resto volta pro padrao
+  let s = String(CFG.server || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(s)) s = ONLINE_SERVER_DEFAULT;
+  return s;
+}
 function onlineNick(){
   // nunca pergunta nada aqui: o prompt trava o jogo durante a partida.
   // o apelido se define no CONFIG.
@@ -560,7 +568,7 @@ async function fetchOnline(url, opts, ms){
 const FDOID_BASE = "https://cleberleonheart-maker.github.io/seguraturbo-fdroid/";
 // versao do CONTEUDO do jogo: muda quando eu publico uma versao nova.
 // o app Android usa esse marcador para saber se o jogo precisa ser atualizado.
-const GAME_BUILD = "2026-10-22.13";
+const GAME_BUILD = "2026-12-20.1";
 const GAME_COMMIT_API = "https://api.github.com/repos/cleberleonheart-maker/Seguroturbo/commits?path=galinha-assada/index.html&per_page=1";
 const SHA_KEY = "galinhaAssadaSha";
 const GAME_CONTENT_URLS = [
@@ -589,15 +597,18 @@ function appVersionCode(){
   return isNaN(v) ? 0 : v;
 }
 function openExternal(url, fileName){
+  // so sai do jogo para http(s): nada de javascript:, data: ou arquivo local
+  const u = String(url || "").trim();
+  if (!/^https?:\/\//i.test(u)) return;
   // no app Android o proprio jogo baixa o APK e abre o instalador
   try {
     if (window.AndroidUpdate && typeof window.AndroidUpdate.downloadApk === "function"){
-      window.AndroidUpdate.downloadApk(url, fileName || "galinha-assada.apk");
+      window.AndroidUpdate.downloadApk(u, fileName || "galinha-assada.apk");
       return;
     }
   } catch (e){ }
-  try { window.location.href = url; }
-  catch (e){ try { window.open(url, "_blank"); } catch (e2){} }
+  try { window.location.href = u; }
+  catch (e){ try { window.open(u, "_blank"); } catch (e2){} }
 }
 let updateContent = null;
 function buildOf(text){
@@ -660,10 +671,24 @@ async function checkContentUpdate(){
   if (!c || c.build === GAME_BUILD) return null;
   return c;
 }
+// ultima barreira antes de gravar no app: o texto precisa parecer mesmo o jogo
+function contentOk(c){
+  const txt = String((c && c.text) || "");
+  return /^\s*<(?:!doctype\s+html|html)[\s>]/i.test(txt) && buildOf(txt) === String((c && c.build) || "");
+}
+// o app Android avisa por aqui quando falhar ao salvar o jogo novo
+window.__galinhaUpdateFail = function(msg){
+  updateState = "falha ao salvar";
+  toast("Falha ao atualizar: " + (msg || "erro"), "#f87171");
+};
 function applyContentUpdate(){
   if (!updateContent){ toast("Nada novo para atualizar", "#94a3b8"); return; }
   const c = updateContent;
   updateContent = null;
+  if (!contentOk(c)){
+    toast("Conteúdo inválido, não vou gravar", "#f87171");
+    return;
+  }
   try {
     window.AndroidUpdate.saveContent(c.text);
     toast("Atualizando o jogo…", "#38bdf8");
@@ -721,17 +746,22 @@ async function loadOnlineRank(){
     const r = await fetchOnline(onlineServer() + "/api/scores?diff=" + encodeURIComponent(CFG.diff) + "&limit=10");
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
-    const list = d.scores || [];
+    // o servidor e dados de outras gente: so entra no HTML o que tem forma certa
+    const list = (d && Array.isArray(d.scores)) ? d.scores.filter(e => e && typeof e === "object") : [];
     if (!list.length){ box.innerHTML = "<div style='opacity:.6'>Sem placar online ainda.</div>"; return; }
     const cols = ["#facc15", "#e5e7eb", "#f59e0b", "#9ca3af"];
-    box.innerHTML = list.map((e, i) =>
-      `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+    box.innerHTML = list.slice(0, 10).map((e, i) => {
+      const sc = Number(e.score); if (!isFinite(sc)) return "";
+      const lv = Number(e.level); if (!isFinite(lv)) return "";
+      const lab = (DIFF[e.diff] && DIFF[e.diff].label) || escHtml(e.diff);
+      return `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
         <span style="color:${i > 2 ? cols[3] : cols[i]}">${i + 1}º</span>
-        <b>${fmt(e.score)}</b>
-        <span>Fase ${e.level}</span>
-        <span>${(DIFF[e.diff] && DIFF[e.diff].label) || e.diff}</span>
-        <span style="opacity:.55">${e.nick}</span>
-      </div>`).join("");
+        <b>${fmt(Math.round(sc))}</b>
+        <span>Fase ${Math.round(lv)}</span>
+        <span>${lab}</span>
+        <span style="opacity:.55">${escHtml(String(e.nick == null ? "" : e.nick).slice(0, 14))}</span>
+      </div>`;
+    }).join("");
   } catch (e) {
     box.innerHTML = "<div style='opacity:.5'>Offline (sem ranking online).</div>";
   }
@@ -918,7 +948,8 @@ let secretBoss = null, cloneAt = 0;
 let bonus = false;
 const MAX_LEVEL = 50;
 let streak = Number(store.get(DAY_KEY + "_streak") || 0);
-let lastDay = store.get(DAY_KEY + "_last") || "";
+if (!isFinite(streak) || streak < 0 || streak > 7) streak = 0;   // save corrompido nao pode travar a presencia
+let lastDay = String(store.get(DAY_KEY + "_last") || "");
 let score = 0, lives = 3, level = 1, best = 0, extraAt = 1000;
 let ultimoUpload = 0;
 let mode = "scatter", modeTimer = 7, frightTimer = 0, frightCombo = 0;
@@ -1514,9 +1545,14 @@ function claimDaily(){
   return { claimed: true, streak };
 }
 function getDiffDays(a, b){
+  // datas locais, igual ao dayKey(): fuso horario nao pode quebrar a sequencia
   try {
-    const da = new Date(a + "T00:00:00Z"), db = new Date(b + "T00:00:00Z");
-    return Math.round((db - da) / (86400000));
+    const pa = String(a).split("-"), pb = String(b).split("-");
+    if (pa.length !== 3 || pb.length !== 3) return 999;
+    const da = new Date(Number(pa[0]), Number(pa[1]) - 1, Number(pa[2]));
+    const db = new Date(Number(pb[0]), Number(pb[1]) - 1, Number(pb[2]));
+    if (isNaN(da.getTime()) || isNaN(db.getTime())) return 999;
+    return Math.round((db.getTime() - da.getTime()) / (86400000));
   } catch (e) { return 999; }
 }
 const DAILY_REWARDS = [
@@ -1526,11 +1562,16 @@ const DAILY_REWARDS = [
   { name: "SUSTO LONGO", color: "#93c5fd", give: () => { frightTimer = Math.max(frightTimer, 8); Sound.power(); } },
   { name: "PONTOS +1000", color: "#facc15", give: () => { addScore(1000); } },
   { name: "VIDAS +2", color: "#a3e635", give: () => { lives += 2; refreshStats(); Sound.extra(); } },
-  { name: "VISUAL DO GATO!", color: "#a16207", give: () => { CFG.skin = "cat"; saveCfg(); } }
+  { name: "VISUAL DO GATO!", color: "#a16207", give: () => { PROG.daily7 = 1; saveProg(); CFG.skin = "cat"; saveCfg(); refreshAll(); } }
 ];
 
 
 function fmt(n){ return n.toLocaleString("pt-BR"); }
+// escapa texto que vai dentro de innerHTML (nickname do servidor, dados salvos)
+function escHtml(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 function refreshScore(){
   ui.score.textContent = fmt(score);
   ui.best.textContent = fmt(best);
@@ -2471,8 +2512,19 @@ const SKINS = [
     pal: { bone: "#f8fafc", g0: "#f8fafc", g1: "#cbd5e1", g2: "#64748b",
            line: "#334155", wing: "rgba(148,163,184,.4)", wingEdge: "rgba(51,65,85,.5)",
            grill: "rgba(100,116,139,.2)", shine: "rgba(255,255,255,.75)",
-           beak: "#e2e8f0", beakEdge: "#94a3b8", eye: "#fff", pupil: "#94a3b8" } }
+           beak: "#e2e8f0", beakEdge: "#94a3b8", eye: "#fff", pupil: "#94a3b8" } },
+  { id: "cat", name: "Gato", desc: "resgate 7 dias de presença",
+    need: p => !!p.daily7,
+    pal: { bone: "#fff7ed", g0: "#fed7aa", g1: "#fb923c", g2: "#c2410c",
+           line: "#7c2d12", wing: "rgba(194,65,12,.4)", wingEdge: "rgba(124,45,18,.6)",
+           grill: "rgba(194,65,12,.3)", shine: "rgba(255,255,255,.6)",
+           beak: "#f97316", beakEdge: "#c2410c", eye: "#fff", pupil: "#7c2d12" } }
 ];
+// compat: a recompensa antiga do dia 7 setava a skin "cat" sem ela existir em
+// SKINS; quem ja resgatou mantem o desbloqueio. Skin desconhecida volta pra
+// classica, para o CONFIG nunca guardar um id invalido.
+if (!SKINS.some(k => k.id === CFG.skin)) CFG.skin = "classica";
+if (CFG.skin === "cat" && !PROG.daily7){ PROG.daily7 = 1; saveProg(); }
 function skinById(id){ return SKINS.find(k => k.id === id) || SKINS[0]; }
 function skinUnlocked(k){ try { return !!k.need(PROG); } catch (e){ return false; } }
 function skinPal(){ const k = skinById(CFG.skin); return k.pal; }
@@ -3259,7 +3311,7 @@ async function autoContentUpdate(){
     if (!canSelfUpdate()) return false;
     if (state === "play" || state === "paused" || state === "ready") return false;   // nao mexe no meio da partida
     const c = await checkContentUpdate();
-    if (!c) return false;
+    if (!c || !contentOk(c)) return false;
     // a verificacao demora um pouco: se o jogador comecou a jogar, espera a proxima abertura
     if (state === "play" || state === "paused" || state === "ready") return false;
     window.AndroidUpdate.saveContent(c.text);   // o app salva e recarrega
@@ -3554,7 +3606,7 @@ function cfgLabel(key){
   if (key === "reduceMotion") return CFG.reduceMotion ? "SIM" : "NÃO";
   if (key === "contrast") return CFG.contrast ? "SIM" : "NÃO";
   if (key === "bigText") return CFG.bigText ? "SIM" : "NÃO";
-  if (key === "nick") return (CFG.nick && String(CFG.nick).trim()) ? String(CFG.nick).trim().slice(0, 12) : "Player";
+  if (key === "nick") return (CFG.nick && String(CFG.nick).trim()) ? escHtml(String(CFG.nick).trim().slice(0, 12)) : "Player";
   if (key === "server") return (CFG.server && String(CFG.server).trim()) ? "personalizado" : "padrão";
   return "";
 }
@@ -3574,11 +3626,19 @@ function cfgCycle(key){
   else if (key === "bigText") CFG.bigText = !CFG.bigText;
   else if (key === "nick"){
     const v = window.prompt("Apelido no ranking online:", CFG.nick || "Player");
-    if (v !== null){ CFG.nick = (v.trim() || "Player").slice(0, 14); }
+    if (v !== null){
+      // tira caracteres de controle e limito o tamanho: o nick vai pro servidor e pro HTML
+      const limpo = String(v).replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+      CFG.nick = (limpo || "Player").slice(0, 14);
+    }
   }
   else if (key === "server"){
     const v = window.prompt("URL do servidor de placar online:", onlineServer());
-    if (v !== null){ const s = v.trim(); CFG.server = s ? s.replace(/\/+$/, "") : null; }
+    if (v !== null){
+      const s = v.trim();
+      if (s && !/^https?:\/\//i.test(s)){ toast("Só aceito servidor http ou https", "#f87171"); }
+      else CFG.server = s ? s.replace(/\/+$/, "") : null;
+    }
   }
   else if (key === "music"){
     CFG.music = CFG.music === false ? true : false;
@@ -3686,16 +3746,19 @@ function closeSettings(){ if (cfgBack === "paused") renderPause(); else titleScr
 
 /* ---- ranking local ---- */
 function renderRanking(){
-  const es = getScores();
+  // o ranking local vem do localStorage: valida a forma antes de montar o HTML
+  const es = (getScores() || []).filter(e => e && typeof e === "object" && isFinite(Number(e.score)));
   const cols = ["#facc15", "#e5e7eb", "#f59e0b", "#9ca3af"];
-  const rows = es.length ? es.map((e, i) =>
-    `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+  const rows = es.length ? es.map((e, i) => {
+      const lab = DIFF[e.diff] ? DIFF[e.diff].label : escHtml(e.diff);
+      return `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
       <span style="color:${i > 2 ? cols[3] : cols[i]}">${i + 1}º</span>
-      <b>${fmt(e.score)}</b>
-      <span>Fase ${e.level}</span>
-      <span>${DIFF[e.diff] ? DIFF[e.diff].label : e.diff}</span>
-      <span style="opacity:.55">${e.date}</span>
-    </div>`).join("") : `<div style="opacity:.6">Nenhuma partida ainda. Bora assar!</div>`;
+      <b>${fmt(Math.round(Number(e.score)))}</b>
+      <span>Fase ${Math.round(Number(e.level) || 0)}</span>
+      <span>${lab}</span>
+      <span style="opacity:.55">${escHtml(e.date)}</span>
+    </div>`;
+    }).join("") : `<div style="opacity:.6">Nenhuma partida ainda. Bora assar!</div>`;
   ui.panel.innerHTML = `
     <h1>RANKING<em>top 10 partidas</em></h1>
     <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;max-width:340px;margin:12px auto;text-align:left">
@@ -4303,6 +4366,7 @@ window.__galinha = {
   checkUpdates, appVersionCode, openSettings,
   checkContentUpdate, applyContentUpdate, autoContentUpdate, titleScreen,
   SKINS, skinById, skinUnlocked, skinPal, setSkin,
+  escHtml, onlineServer, getDiffDays, contentOk, loadOnlineRank, claimDaily,
   collectPowerup, openAchievements, ACH, render,
   get freezeTimer(){ return freezeTimer; }, set freezeTimer(v){ freezeTimer = v; },
   get farolTimer(){ return farolTimer; }, set farolTimer(v){ farolTimer = v; },
